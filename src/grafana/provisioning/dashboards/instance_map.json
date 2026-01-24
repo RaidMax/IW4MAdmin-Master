@@ -1,0 +1,147 @@
+{
+    "annotations": {
+        "list": []
+    },
+    "editable": true,
+    "fiscalYearStartMonth": 0,
+    "graphTooltip": 0,
+    "id": null,
+    "links": [
+        {
+            "asDropdown": false,
+            "icon": "dashboard",
+            "includeVars": false,
+            "keepTime": true,
+            "tags": [],
+            "targetBlank": false,
+            "title": "Master Overview",
+            "tooltip": "",
+            "type": "link",
+            "url": "/d/iw4madmin-master"
+        }
+    ],
+    "liveNow": false,
+    "panels": [
+        {
+            "type": "text",
+            "title": "",
+            "gridPos": {
+                "h": 1,
+                "w": 24,
+                "x": 0,
+                "y": 0
+            },
+            "id": 999,
+            "options": {
+                "mode": "html",
+                "content": "<style>\nhtml, body, .main-view, .dashboard-container, .grafana-app, .dashboard-scroll {\n  background-color: #1d2125 !important;\n  background: #1d2125 !important;\n}\n</style>"
+            },
+            "transparent": true
+        },
+        {
+            "type": "geomap",
+            "title": "Instance Locations",
+            "gridPos": {
+                "h": 20,
+                "w": 24,
+                "x": 0,
+                "y": 1
+            },
+            "id": 1,
+            "datasource": {
+                "type": "postgres",
+                "uid": "${DS_POSTGRESQL}"
+            },
+            "targets": [
+                {
+                    "format": "table",
+                    "rawQuery": true,
+                    "rawSql": "SELECT \n  latitude, \n  longitude,\n  ip_address as \"IP Address\",\n  version as \"Version\",\n  webfront_url as \"Webfront\",\n  TO_CHAR((uptime || ' second')::interval, 'HH24:MI:SS') as \"Uptime\",\n  id as \"Instance ID\"\nFROM instances \nWHERE last_heartbeat > NOW() - INTERVAL '15 minutes'\nAND latitude IS NOT NULL",
+                    "refId": "A"
+                }
+            ],
+            "options": {
+                "view": {
+                    "id": "zero",
+                    "lat": 0,
+                    "lon": 0,
+                    "zoom": 1
+                },
+                "controls": {
+                    "showZoom": true,
+                    "mouseWheelZoom": true,
+                    "showAttribution": true
+                },
+                "basemap": {
+                    "type": "default",
+                    "name": "Layer 0",
+                    "config": {}
+                },
+                "layers": [
+                    {
+                        "type": "markers",
+                        "name": "Instances",
+                        "config": {
+                            "style": {
+                                "color": {
+                                    "fixed": "green"
+                                },
+                                "opacity": 0.8,
+                                "rotation": {
+                                    "fixed": 0
+                                },
+                                "size": {
+                                    "fixed": 8
+                                },
+                                "symbol": {
+                                    "fixed": "img/icons/marker/circle.svg",
+                                    "mode": "fixed"
+                                }
+                            },
+                            "showLegend": true,
+                            "tooltip": true
+                        },
+                        "location": {
+                            "mode": "coords",
+                            "latitude": "latitude",
+                            "longitude": "longitude"
+                        }
+                    }
+                ]
+            }
+        }
+    ],
+    "refresh": "1m",
+    "schemaVersion": 38,
+    "style": "dark",
+    "tags": [
+        "iw4madmin",
+        "master"
+    ],
+    "templating": {
+        "list": [
+            {
+                "current": {},
+                "hide": 2,
+                "includeAll": false,
+                "multi": false,
+                "name": "DS_POSTGRESQL",
+                "options": [],
+                "query": "postgres",
+                "refresh": 1,
+                "regex": "",
+                "type": "datasource"
+            }
+        ]
+    },
+    "time": {
+        "from": "now-6h",
+        "to": "now"
+    },
+    "timepicker": {},
+    "timezone": "",
+    "title": "IW4MAdmin Instance Map",
+    "uid": "iw4madmin-instance-map",
+    "version": 1,
+    "weekStart": ""
+}

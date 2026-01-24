@@ -59,9 +59,17 @@ class Database:
                     uptime INTEGER,
                     ip_address VARCHAR(45),
                     webfront_url VARCHAR(512),
+                    latitude REAL,
+                    longitude REAL,
                     last_heartbeat TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
                 )
+            """)
+
+            # Add columns if they don't exist (migrations)
+            cursor.execute("""
+                ALTER TABLE instances ADD COLUMN IF NOT EXISTS latitude REAL;
+                ALTER TABLE instances ADD COLUMN IF NOT EXISTS longitude REAL;
             """)
 
             # Servers table
@@ -401,19 +409,22 @@ class Database:
 
     # Instance operations
     def upsert_instance(self, instance_id: str, version: Any, uptime: int,
-                        ip_address: str, webfront_url: Optional[str]) -> None:
+                        ip_address: str, webfront_url: Optional[str],
+                        latitude: Optional[float] = None, longitude: Optional[float] = None) -> None:
         """Insert or update an instance."""
         with self.get_cursor() as cursor:
             cursor.execute("""
-                INSERT INTO instances (id, version, uptime, ip_address, webfront_url, last_heartbeat)
-                VALUES (%s, %s, %s, %s, %s, NOW())
+                INSERT INTO instances (id, version, uptime, ip_address, webfront_url, latitude, longitude, last_heartbeat)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())
                 ON CONFLICT (id) DO UPDATE SET
                     version = EXCLUDED.version,
                     uptime = EXCLUDED.uptime,
                     ip_address = EXCLUDED.ip_address,
                     webfront_url = EXCLUDED.webfront_url,
+                    latitude = COALESCE(EXCLUDED.latitude, instances.latitude),
+                    longitude = COALESCE(EXCLUDED.longitude, instances.longitude),
                     last_heartbeat = NOW()
-            """, (instance_id, str(version) if version else None, uptime, ip_address, webfront_url))
+            """, (instance_id, str(version) if version else None, uptime, ip_address, webfront_url, latitude, longitude))
 
     def upsert_server(self, server_id: int, instance_id: str, ip: str, port: int,
                       version: str, game: str, hostname: str, clientnum: int,

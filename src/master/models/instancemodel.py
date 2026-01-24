@@ -21,6 +21,8 @@ class InstanceModel(object):
         self.last_heartbeat = int(time.time())
         self.ip_address = re.sub('(:[0-9]+)|https?://', '', self.__check_if_non_public(webfront_url, ip_address))
         self.webfront_url = self.__check_if_non_public(webfront_url, ip_address)
+        self.latitude = kwargs.get('latitude')
+        self.longitude = kwargs.get('longitude')
 
     @property
     def uptime_pretty(self):
