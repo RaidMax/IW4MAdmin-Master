@@ -12,7 +12,7 @@ import ipaddress
 import requests
 
 # Simple in-memory cache for IP locations to respect rate limits
-# Format: {ip: (lat, lon)}
+# Format: {ip: (lat, lon, isp)}
 _ip_location_cache = {}
 
 from .. import ctx, limiter
@@ -51,9 +51,9 @@ class Instance(Resource):
         )
 
     def _resolve_ip_location(self, ip: str) -> tuple:
-        """Resolve IP to (lat, lon) using ip-api.com with caching."""
+        """Resolve IP to (lat, lon, isp) using ip-api.com with caching."""
         if not ip:
-            return None, None
+            return None, None, None
 
         # Check cache first
         if ip in _ip_location_cache:
@@ -63,9 +63,9 @@ class Instance(Resource):
         try:
             parsed_ip = ipaddress.ip_address(ip)
             if parsed_ip.is_private or parsed_ip.is_loopback:
-                return None, None
+                return None, None, None
         except ValueError:
-            return None, None
+            return None, None, None
 
         try:
             # Use public API (limited to 45 req/min)
@@ -75,12 +75,13 @@ class Instance(Resource):
                 if data.get('status') == 'success':
                     lat = data.get('lat')
                     lon = data.get('lon')
-                    _ip_location_cache[ip] = (lat, lon)
-                    return lat, lon
+                    isp = data.get('isp')
+                    _ip_location_cache[ip] = (lat, lon, isp)
+                    return lat, lon, isp
         except Exception as e:
             logger.debug(f"Failed to resolve IP location for {ip}: {e}")
         
-        return None, None
+        return None, None, None
 
     def _process_servers(self, data: dict, remote_ip: str) -> None:
         """Process and normalize server data."""
@@ -175,10 +176,11 @@ class Instance(Resource):
             instance = InstanceSchema().load(data)
             
             # Resolve location
-            lat, lon = self._resolve_ip_location(remote_ip)
+            lat, lon, isp = self._resolve_ip_location(remote_ip)
             if lat is not None and lon is not None:
                 instance.latitude = lat
                 instance.longitude = lon
+                instance.isp = isp
         except ValidationError as err:
             logger.warning(f'Instance validation failed: {err.messages}')
             return {'message': err.messages}, 400
@@ -197,7 +199,8 @@ class Instance(Resource):
                 ip_address=instance.ip_address,
                 webfront_url=instance.webfront_url,
                 latitude=getattr(instance, 'latitude', None),
-                longitude=getattr(instance, 'longitude', None)
+                longitude=getattr(instance, 'longitude', None),
+                isp=getattr(instance, 'isp', None)
             )
             
             # Collect server and snapshot data for batch operations
@@ -260,10 +263,11 @@ class Instance(Resource):
             instance = InstanceSchema().load(data)
 
             # Resolve location
-            lat, lon = self._resolve_ip_location(remote_ip)
+            lat, lon, isp = self._resolve_ip_location(remote_ip)
             if lat is not None and lon is not None:
                 instance.latitude = lat
                 instance.longitude = lon
+                instance.isp = isp
         except ValidationError as err:
             logger.warning(f'Instance validation failed: {err.messages}')
             return {'message': err.messages}, 400
@@ -282,7 +286,8 @@ class Instance(Resource):
                 ip_address=instance.ip_address,
                 webfront_url=instance.webfront_url,
                 latitude=getattr(instance, 'latitude', None),
-                longitude=getattr(instance, 'longitude', None)
+                longitude=getattr(instance, 'longitude', None),
+                isp=getattr(instance, 'isp', None)
             )
             
             # Collect server and snapshot data for batch operations

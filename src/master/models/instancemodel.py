@@ -23,6 +23,7 @@ class InstanceModel(object):
         self.webfront_url = self.__check_if_non_public(webfront_url, ip_address)
         self.latitude = kwargs.get('latitude')
         self.longitude = kwargs.get('longitude')
+        self.isp = kwargs.get('isp')
 
     @property
     def uptime_pretty(self):

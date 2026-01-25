@@ -56,7 +56,7 @@
                 {
                     "format": "table",
                     "rawQuery": true,
-                    "rawSql": "SELECT \n  latitude, \n  longitude,\n  ip_address as \"IP Address\",\n  version as \"Version\",\n  webfront_url as \"Webfront\",\n  TO_CHAR((uptime || ' second')::interval, 'HH24:MI:SS') as \"Uptime\",\n  id as \"Instance ID\"\nFROM instances \nWHERE last_heartbeat > NOW() - INTERVAL '15 minutes'\nAND latitude IS NOT NULL",
+                    "rawSql": "SELECT \n  latitude, \n  longitude,\n  ip_address as \"IP Address\",\n  version as \"Version\",\n  webfront_url as \"Webfront\",\n  TO_CHAR((uptime || ' second')::interval, 'HH24:MI:SS') as \"Uptime\",\n  id as \"Instance ID\",\n  isp as \"ISP\"\nFROM instances \nWHERE last_heartbeat > NOW() - INTERVAL '15 minutes'\nAND latitude IS NOT NULL",
                     "refId": "A"
                 }
             ],
@@ -83,15 +83,9 @@
                         "name": "Instances",
                         "config": {
                             "style": {
-                                "color": {
-                                    "fixed": "green"
-                                },
                                 "opacity": 0.8,
                                 "rotation": {
                                     "fixed": 0
-                                },
-                                "size": {
-                                    "fixed": 8
                                 },
                                 "symbol": {
                                     "fixed": "img/icons/marker/circle.svg",
@@ -99,7 +93,27 @@
                                 }
                             },
                             "showLegend": true,
-                            "tooltip": true
+                            "tooltip": true,
+                            "showClusters": true,
+                            "clusterOptions": {
+                                "values": [
+                                    2,
+                                    5,
+                                    8
+                                ],
+                                "colors": [
+                                    "#5794F2",
+                                    "#FADE2A",
+                                    "#FF9830",
+                                    "#C4162A"
+                                ],
+                                "sizes": [
+                                    20,
+                                    30,
+                                    40,
+                                    60
+                                ]
+                            }
                         },
                         "location": {
                             "mode": "coords",
