@@ -41,6 +41,11 @@ services:
       DB_USER: iw4madmin_master
       DB_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
       IW4MADMIN_AUTH_KEY: ${JWT_SECRET_KEY:-change-this-in-production}
+      # optional key for the primary third-party geolocation provider
+      GEOLOCATION_API_KEY: ${GEOLOCATION_API_KEY:-}
+    volumes:
+      # GeoLite2 City + ASN databases kept current by the geoip-updater service (geolocation fallback)
+      - geoip_data:/usr/share/GeoIP:ro
     ports:
       - "5001:5001"
     depends_on:
@@ -90,6 +95,36 @@ services:
       postgres:
         condition: service_healthy
 
+  # Keeps the GeoLite2 City + ASN databases used by the master's /geolocation fallback current.
+  # Source is the P3TERX/GeoLite.mmdb GitHub mirror of MaxMind's GeoLite2 releases; files are
+  # validated before replacing the old ones, and the master reloads them within a minute.
+  geoip-updater:
+    image: curlimages/curl:8.17.0
+    container_name: iw4madmin-geoip-updater
+    restart: unless-stopped
+    user: "0:0"                          # owns the named volume; otherwise locked down below
+    entrypoint: ["/bin/sh", "/geoip-update.sh"]
+    environment:
+      GEOIP_SOURCE: https://github.com/P3TERX/GeoLite.mmdb/raw/download
+      GEOIP_EDITIONS: GeoLite2-City GeoLite2-ASN
+      GEOIP_INTERVAL_SECONDS: 43200      # check twice a day; MaxMind publishes twice a week
+    volumes:
+      - ./geoip/update.sh:/geoip-update.sh:ro
+      - geoip_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - geoip                            # internet only; no route to postgres on the default network
+
 volumes:
   postgres_data:
   grafana_data:
+  geoip_data:
+
+networks:
+  geoip:

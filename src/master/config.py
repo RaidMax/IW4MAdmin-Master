@@ -49,6 +49,10 @@ class Config:
             self._config.setdefault('grafana', {})['base_url'] = os.environ['GRAFANA_BASE_URL']
         if os.environ.get('LOG_LEVEL'):
             self._config.setdefault('logging', {})['level'] = os.environ['LOG_LEVEL']
+        if os.environ.get('GEOIP_CITY_DB'):
+            self._config.setdefault('geolocation', {})['city_db'] = os.environ['GEOIP_CITY_DB']
+        if os.environ.get('GEOIP_ASN_DB'):
+            self._config.setdefault('geolocation', {})['asn_db'] = os.environ['GEOIP_ASN_DB']
 
     def _parse_database_url(self, url: str):
         """Parse DATABASE_URL format: postgresql://user:password@host:port/dbname"""
@@ -157,6 +161,68 @@ class Config:
     @property
     def grafana_base_url(self) -> str:
         return self.get('grafana', 'base_url', default='http://localhost:3000')
+
+    # ---- IP geolocation ----
+
+    @property
+    def geolocation_providers(self) -> list:
+        """
+        Third-party providers tried in order before falling back to MaxMind, e.g.
+        [{"type": "ip-api", "url": "http://ip-api.com/json/{ip}"},
+         {"type": "ipwhois", "url": "https://ipwho.is/{ip}", "api_key": ""},
+         {"type": "ipinfo", "url": "https://api.ipinfo.io/lite/{ip}", "api_key": "<token>"}]
+        For ip-api Pro use {"type": "ip-api", "url": "https://pro.ip-api.com/json/{ip}", "api_key": "<key>"}.
+        GEOLOCATION_API_KEY sets the api_key of the first provider.
+        """
+        providers = self.get('geolocation', 'providers', default=[
+            # free endpoint: 45 requests/minute, HTTP only, non-commercial
+            {'type': 'ip-api', 'url': 'http://ip-api.com/json/{ip}'},
+            # free endpoint: 1,000 requests/day
+            {'type': 'ipwhois', 'url': 'https://ipwho.is/{ip}'},
+        ])
+        providers = [dict(p) for p in providers]
+        if providers and os.environ.get('GEOLOCATION_API_KEY'):
+            providers[0]['api_key'] = os.environ['GEOLOCATION_API_KEY']
+        return providers
+
+    @property
+    def geolocation_city_db(self) -> str:
+        return self.get('geolocation', 'city_db', default='/usr/share/GeoIP/GeoLite2-City.mmdb')
+
+    @property
+    def geolocation_asn_db(self) -> str:
+        return self.get('geolocation', 'asn_db', default='/usr/share/GeoIP/GeoLite2-ASN.mmdb')
+
+    @property
+    def geolocation_cache_ttl(self) -> int:
+        return self.get('geolocation', 'cache_ttl_seconds', default=86400)
+
+    @property
+    def geolocation_fallback_cache_ttl(self) -> int:
+        return self.get('geolocation', 'fallback_cache_ttl_seconds', default=3600)
+
+    @property
+    def geolocation_cache_max_entries(self) -> int:
+        return self.get('geolocation', 'cache_max_entries', default=50000)
+
+    @property
+    def geolocation_provider_cooldown(self) -> int:
+        return self.get('geolocation', 'provider_cooldown_seconds', default=300)
+
+    @property
+    def geolocation_request_timeout(self) -> float:
+        return self.get('geolocation', 'request_timeout_seconds', default=4)
+
+    @property
+    def geolocation_rate_limit(self) -> str:
+        """Per IW4MAdmin instance (X-Instance-Id header)."""
+        return self.get('geolocation', 'rate_limit', default='30/minute')
+
+    @property
+    def geolocation_address_rate_limit(self) -> str:
+        """Per client address; a backstop since instance ids can't be verified.
+        Kept loose because several instances can share a host."""
+        return self.get('geolocation', 'address_rate_limit', default='120/minute')
 
 
 # Singleton instance

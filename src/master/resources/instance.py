@@ -9,15 +9,11 @@ from flask_restful import Resource
 from flask_jwt_extended import jwt_required
 from marshmallow import ValidationError
 import ipaddress
-import requests
-
-# Simple in-memory cache for IP locations to respect rate limits
-# Format: {ip: (lat, lon, isp)}
-_ip_location_cache = {}
 
 from .. import ctx, limiter
 from ..config import config
 from ..database import db
+from ..geolocation import geolocation_service
 from ..schema.instanceschema import InstanceSchema
 
 logger = logging.getLogger(__name__)
@@ -51,37 +47,23 @@ class Instance(Resource):
         )
 
     def _resolve_ip_location(self, ip: str) -> tuple:
-        """Resolve IP to (lat, lon, isp) using ip-api.com with caching."""
+        """Resolve IP to (lat, lon, isp) through the shared geolocation service, so instance map
+        lookups share its cache and provider rate-limit tracking with the /geolocation endpoint."""
         if not ip:
             return None, None, None
 
-        # Check cache first
-        if ip in _ip_location_cache:
-            return _ip_location_cache[ip]
-
-        # Skip private/local IPs
         try:
-            parsed_ip = ipaddress.ip_address(ip)
-            if parsed_ip.is_private or parsed_ip.is_loopback:
-                return None, None, None
-        except ValueError:
-            return None, None, None
-
-        try:
-            # Use public API (limited to 45 req/min)
-            response = requests.get(f'http://ip-api.com/json/{ip}', timeout=3)
-            if response.status_code == 200:
-                data = response.json()
-                if data.get('status') == 'success':
-                    lat = data.get('lat')
-                    lon = data.get('lon')
-                    isp = data.get('isp')
-                    _ip_location_cache[ip] = (lat, lon, isp)
-                    return lat, lon, isp
+            # primary provider (ip-api) or MaxMind only; a burst of instance check-ins
+            # shouldn't use up the secondary provider's daily quota
+            result = geolocation_service.locate(ip, max_providers=1)
         except Exception as e:
             logger.debug(f"Failed to resolve IP location for {ip}: {e}")
-        
-        return None, None, None
+            return None, None, None
+
+        if not result.get('success'):
+            return None, None, None
+
+        return result.get('latitude'), result.get('longitude'), result.get('isp')
     
     @staticmethod
     def _is_public_ipv4(ip_str) -> bool:
